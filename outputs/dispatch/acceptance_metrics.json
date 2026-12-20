@@ -1,0 +1,17 @@
+{
+ "constant": {
+  "auc": 0.5,
+  "logloss": 0.6337953805923462,
+  "n_test_offers": 9281
+ },
+ "logreg": {
+  "auc": 0.6576953847337603,
+  "logloss": 0.6004359126091003,
+  "n_test_offers": 9281
+ },
+ "elastic": {
+  "auc": 0.6557294439076569,
+  "logloss": 0.60235995054245,
+  "n_test_offers": 9281
+ }
+}

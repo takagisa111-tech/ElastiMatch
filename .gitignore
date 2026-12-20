@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+outputs*/models/
+outputs*/yelp_cache.pkl
+outputs_fast/
+outputs/run.log
+.DS_Store
