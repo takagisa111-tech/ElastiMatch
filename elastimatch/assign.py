@@ -1,14 +1,14 @@
-"""派单（第四阶段）：容量约束 + 双边接单 + 稳定性 + 公平性。
+"""Dispatch (stage 4): capacity constraints + two-sided acceptance + stability + fairness.
 
-一轮派单：一部分老人同时下单，每位护工容量 1–2。可选策略：
-  nearest            最近距离、先到先得（传统做法）
-  greedy             按老人侧得分 s 先到先得
-  hungarian          只看老人侧：max Σ s
-  recip_hungarian    双边：max Σ p̂_accept·(M + s)，即"期望成交价值"
-  gale_shapley       延迟接受算法（老人求婚）：老人按 s 排序，护工按接单 logit 排序且不接 p̂<0.5 的单
-  recip_fair         双边 + 公平：护工第二个名额的价值打折 γ，避免订单集中在少数热门护工
-  oracle             用真实效用与真实接单概率做 recip_hungarian（上界）
-评估全部用模拟器真值：成交率（期望值）、老人真实效用、护工接单意愿、工作量基尼系数、阻塞对比例（稳定性）。
+One dispatch round: a share of elders request at the same time; each caregiver has capacity 1-2. Strategies:
+  nearest            nearest feasible caregiver, first come first served (traditional)
+  greedy             first come first served by the elder-side score s
+  hungarian          elder side only: max sum s
+  recip_hungarian    two-sided: max sum p_accept * (M + s), i.e. "expected value of a completed match"
+  gale_shapley       deferred acceptance (elders propose): elders rank by s, caregivers rank by acceptance logit and refuse p<0.5
+  recip_fair         two-sided + fairness: a caregiver's second slot is discounted by gamma, spreading orders beyond popular caregivers
+  oracle             recip_hungarian with the true utility and true acceptance probability (upper bound)
+All metrics use simulator ground truth: expected match rate, elder true utility, caregiver willingness, workload Gini, blocking-pair rate (stability).
 """
 import numpy as np
 import pandas as pd
@@ -58,7 +58,7 @@ def _hungarian(g, R, weight, cap, slot_discount=0.0):
 
 
 def _gale_shapley(g, R, s_elder, s_carer, cap, accept_min=0.0):
-    """老人求婚的延迟接受算法（带容量）。护工只接受 s_carer ≥ accept_min 的单。"""
+    """Elder-proposing deferred acceptance with capacities. Caregivers only accept offers with s_carer >= accept_min."""
     prefs = {e: list(np.arange(g.cand_ptr[e], g.cand_ptr[e + 1])[np.argsort(-s_elder[g.cand_ptr[e]:g.cand_ptr[e + 1]])])
              for e in R}
     held = {}            # caregiver -> list of cand idx
@@ -78,7 +78,7 @@ def _gale_shapley(g, R, s_elder, s_carer, cap, accept_min=0.0):
             if s_carer[i] > s_carer[worst]:
                 lst.remove(worst); lst.append(i)
                 free.append(g.cand_e[worst]); e = None; break
-        # e 用完偏好表仍未匹配 → 落单
+        # e exhausted its list without a match -> unmatched
     return [i for lst in held.values() for i in lst]
 
 
@@ -95,7 +95,7 @@ def _evaluate(g, data, chosen, R, cap, city_c):
     U, A = data.U_true, data.acc_true
     p = sigmoid(A[chosen]) if len(chosen) else np.array([])
     load = np.zeros(g.n["caregiver"]); np.add.at(load, g.cand_c[chosen], p)
-    # 阻塞对（真实偏好）：老人更想要 c'，且 c' 愿意接（真接单 logit>0），且 c' 有空位或更想要这位老人
+    # blocking pairs (true preferences): the elder prefers c', c' would accept (true logit > 0), and c' has a free slot or prefers this elder
     match_of = {g.cand_e[i]: i for i in chosen}
     held = {}
     for i in chosen:

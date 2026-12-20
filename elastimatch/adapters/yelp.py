@@ -1,17 +1,17 @@
-"""Yelp Open Dataset 适配器：真实数据上的代理验证。
+"""Yelp Open Dataset adapter: proxy validation on real data.
 
-为什么能用来验证：养老派单的核心机制是"有地理约束的本地服务匹配 + 因人而异的距离/品类敏感度"。
-Yelp 的健康医疗 / 上门服务类商家带经纬度和类目，用户评论带时间——结构上完全同构：
-    需求方 = Yelp 用户      供给方 = 商家（健康医疗、家政上门、本地服务）
-    雇佣   = 4 星及以上的评论（按时间先后切 train/val/test）
-    失配维度 K=2：geo = 距离/半径，category = 1 − 商家类目与用户历史偏好类目的 Jaccard 相似度
-    刚性约束：距离 ≤ radius_km（只在可达商家中排序）
-它没有"真值 λ"，所以只能检验排序效果，不能检验参数恢复——这一点和模拟器互补。
+Why it is a valid proxy: the core of elderly-care dispatch is "geographically constrained local-service matching + person-specific distance / category sensitivity".
+Yelp health-care and home-service businesses have coordinates and categories, and reviews have timestamps - the structure is the same:
+    demand = Yelp user      supply = business (health & medical, home services, local services)
+    hire   = review with >= 4 stars (split into train/val/test by time)
+    mismatch dims K=2: geo = distance/radius, category = 1 - Jaccard(business categories, user's historical categories)
+    hard constraint: distance <= radius_km (rank only reachable businesses)
+There is no ground-truth lambda, so it tests ranking quality, not parameter recovery - complementary to the simulator.
 
-下载（需在 yelp.com/dataset 同意条款后下载 JSON 版，约 4GB 解压后约 9GB）：
-    把 yelp_academic_dataset_business.json / _review.json / _user.json 放到同一个文件夹
+Download (accept the terms at yelp.com/dataset, JSON version, ~4GB compressed / ~9GB unpacked):
+    put yelp_academic_dataset_business.json / _review.json / _user.json in one folder
     python run.py yelp --yelp-dir ~/Downloads/yelp_dataset
-首次读取会把过滤后的结果缓存到 outputs/yelp_cache.pkl。
+The filtered result is cached to outputs/yelp_cache.pkl on first load.
 """
 import json
 import os
@@ -56,10 +56,10 @@ def load_yelp(yelp_dir, categories=DEFAULT_CATEGORIES, radius_km=15.0, max_cand=
                                    fields=["business_id", "latitude", "longitude", "stars", "review_count", "is_open",
                                            "categories", "state", "city"]))
     bid = set(biz.business_id)
-    print(f"[yelp] 过滤后商家 {len(biz)}", flush=True)
+    print(f"[yelp] businesses after filtering: {len(biz)}", flush=True)
     rev = pd.DataFrame(_read_jsonl(fn("review"), keep=lambda r: r["business_id"] in bid,
                                    fields=["user_id", "business_id", "stars", "date"]))
-    print(f"[yelp] 相关评论 {len(rev)}", flush=True)
+    print(f"[yelp] relevant reviews: {len(rev)}", flush=True)
     pos = rev[rev.stars >= star_pos]
     cnt = pos.groupby("user_id").business_id.nunique()
     users = cnt[cnt >= min_pos].index
@@ -72,7 +72,7 @@ def load_yelp(yelp_dir, categories=DEFAULT_CATEGORIES, radius_km=15.0, max_cand=
                                    fields=["user_id", "review_count", "yelping_since", "average_stars", "fans", "useful"]))
     usr = usr.set_index("user_id").loc[list(users)].reset_index()
     uidx = {u: i for i, u in enumerate(usr.user_id)}
-    # 供给方 = 这些用户所在州的全部相关商家（候选池需要包含没被评论过的商家）
+    # supply = every relevant business in these users' states (the candidate pool must include unreviewed businesses)
     states = biz.set_index("business_id").loc[pos.business_id.unique()].state.unique()
     biz = biz[biz.state.isin(states)].reset_index(drop=True)
     bidx = {b: i for i, b in enumerate(biz.business_id)}
@@ -84,14 +84,14 @@ def load_yelp(yelp_dir, categories=DEFAULT_CATEGORIES, radius_km=15.0, max_cand=
     nU, nB = len(usr), len(biz)
     inter = split_by_time(pt, np.zeros(nU, bool), seed_min_orders=1, seed_min_rating=5.0)
 
-    # 用户"家"= 训练集正样本商家坐标的中位数（只用训练集，避免泄漏）
+    # user "home" = median coordinates of training positives (training split only, avoids leakage)
     blat, blon = biz.latitude.values.astype(float), biz.longitude.values.astype(float)
     tr = inter[inter.split == "train"]
     home = tr.groupby("elder").caregiver.apply(lambda v: (np.median(blat[v]), np.median(blon[v])))
     hlat = np.array([home[u][0] for u in range(nU)]); hlon = np.array([home[u][1] for u in range(nU)])
     ustate = biz.state.values[tr.groupby("elder").caregiver.first().reindex(range(nU)).values]
 
-    # 类目
+    # categories
     bcat = [[c.strip() for c in s.split(",")] for s in biz.categories]
     allc = pd.Series([c for cs in bcat for c in cs]).value_counts().index[:top_cats]
     cid = {c: i for i, c in enumerate(allc)}
@@ -102,7 +102,7 @@ def load_yelp(yelp_dir, categories=DEFAULT_CATEGORIES, radius_km=15.0, max_cand=
         umat[u] |= bmat[b]
     needs = np.argwhere(umat)
 
-    # 候选对：同州、距离 ≤ R 的最近 max_cand 家 ∪ 训练正样本
+    # candidates: nearest max_cand businesses within R in the same state, plus training positives
     rows = []
     by_state = defaultdict(list)
     for b, s in enumerate(biz.state.values):
@@ -136,8 +136,8 @@ def load_yelp(yelp_dir, categories=DEFAULT_CATEGORIES, radius_km=15.0, max_cand=
     tt = inter[inter.split == "test"]
     key = set(zip(pairs.elder, pairs.caregiver))
     data.meta["test_in_cand"] = float(np.mean([(e, c) in key for e, c in zip(tt.elder, tt.caregiver)]))
-    print(f"[yelp] 用户 {nU}，商家 {nB}，候选对 {len(pairs)}（每人 {len(pairs)/nU:.0f}），"
-          f"测试正样本落在候选集内的比例 {data.meta['test_in_cand']:.2%}", flush=True)
+    print(f"[yelp] users {nU}, businesses {nB}, candidate pairs {len(pairs)} ({len(pairs)/nU:.0f}/user), "
+          f"test positives inside the candidate set: {data.meta['test_in_cand']:.2%}", flush=True)
     if cache:
         os.makedirs(os.path.dirname(cache), exist_ok=True)
         pickle.dump(data, open(cache, "wb"))

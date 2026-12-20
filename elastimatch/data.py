@@ -1,22 +1,22 @@
-"""统一数据格式 MatchData：模拟器和真实数据适配器（如 Yelp）都输出这个结构，下游代码完全共用。
+"""Unified data format MatchData: the simulator and real-data adapters (e.g. Yelp) all produce it; downstream code is shared.
 
-必备字段
-  elder_x       [nE, fe]  需求方画像（会被标准化；也是 λ-MLP 的输入）
-  carer_x       [nC, fc]  供给方画像
-  cat_x         [nCat, 1] 服务类目特征
-  needs         [*, 2]    (需求方, 类目)
-  skills        [*, 2]    (供给方, 类目)
-  pairs         DataFrame elder, caregiver, d_<dim>..., feasible   —— 地理可达(R1)的全部候选对
-  dims          失配维度名，如 ["geo", "dialect", "service"]
+Required fields
+  elder_x       [nE, fe]  demand-side profile (standardised; also the input of the lambda-MLP)
+  carer_x       [nC, fc]  supply-side profile
+  cat_x         [nCat, 1] service-category features
+  needs         [*, 2]    (demand side, category)
+  skills        [*, 2]    (supply side, category)
+  pairs         DataFrame elder, caregiver, d_<dim>..., feasible   -- all geographically reachable (R1) candidate pairs
+  dims          mismatch dimension names, e.g. ["geo", "dialect", "service"]
   inter         DataFrame elder, caregiver, split(train/val/test/cold_test), n_orders, avg_rating, is_seed
-  group         [nE]      分组（城市），冷启动只在同组种子里找近邻
+  group         [nE]      group (city); cold-start neighbours are searched within the same group
   is_cold       [nE]
-可选（只有模拟器有，用来做"上帝视角"的验证）
-  lam_true      [nE, K]   真值需求敏感度
-  U_true        与 feasible 候选对对齐的真实效用
-  acc_true      与 feasible 候选对对齐的真实接单 logit（双边）
+Optional (simulator only; ground truth used for validation)
+  lam_true      [nE, K]   true demand sensitivities
+  U_true        true utility, aligned with the feasible candidate pairs
+  acc_true      true acceptance logit, aligned with the feasible candidate pairs (two-sided)
   offers        DataFrame elder, caregiver, accepted, split
-  accept_feat   [nE, fa]  护工接单时会考虑的老人侧因素（工作量、收入）
+  accept_feat   [nE, fa]  elder-side factors a caregiver weighs when accepting (workload, income)
 """
 from dataclasses import dataclass, field
 import numpy as np
@@ -42,7 +42,7 @@ class MatchData:
     acc_true: np.ndarray = None
     offers: pd.DataFrame = None
     accept_feat: np.ndarray = None
-    elders: pd.DataFrame = None        # 原始表（可选，供分析/接口展示）
+    elders: pd.DataFrame = None        # raw tables (optional, for analysis / the API)
     caregivers: pd.DataFrame = None
     categories: pd.DataFrame = None
     meta: dict = field(default_factory=dict)
@@ -61,10 +61,10 @@ class MatchData:
 
 
 def split_by_time(pair_table: pd.DataFrame, is_cold: np.ndarray, seed_min_orders=4, seed_min_rating=4.8):
-    """按时间（雇佣顺序）切分"需求方–供给方对"：最后一个 → test，倒数第二个 → val，其余 → train。
+    """Split demand-supply pairs by time (hiring order): last -> test, second to last -> val, the rest -> train.
 
-    pair_table 需含 elder, caregiver, t（先后顺序）, n_orders, avg_rating。
-    冷启动需求方的全部记录 → cold_test，训练时完全不可见。
+    pair_table needs elder, caregiver, t (order), n_orders, avg_rating.
+    All records of cold-start users -> cold_test, invisible during training.
     """
     p = pair_table.sort_values(["elder", "t"]).reset_index(drop=True)
     p["is_cold"] = is_cold[p.elder.values]

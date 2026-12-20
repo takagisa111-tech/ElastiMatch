@@ -1,19 +1,19 @@
-"""模型：一个统一外壳，用开关组合出全部对照模型和 ElastiMatch 各版本。
+"""Models: one shell whose switches produce every baseline and every ElastiMatch variant.
 
-ElastiMatch 的打分（随机效用理论 / 多项 Logit）：
+ElastiMatch score (random utility theory / multinomial logit):
     s(e,c) = ⟨ẑ_e, ẑ_c⟩/τ + b(c) − Σ_k λ_k(e)·φ_k(d_k(e,c))
-    λ(e)   = σ(MLP(画像_e) + δ_e)        δ_e：混合 Logit 的个体偏差（老用户从历史学，新用户为 0）
-    φ_k    = 线性 β_k·d，或单调分段线性样条（形状可学、保证"失配越大扣分越多"）
+    lambda(e) = sigmoid(MLP(profile_e) + delta_e)   delta_e: mixed-logit individual deviation (learned from history; 0 for new users)
+    phi_k     = linear beta_k*d, or a monotone piecewise-linear spline (learnable shape; larger mismatch never costs less)
 
-编码器（encoder）：
-    none        只有输入层（MF / Wide&Deep / 纯弹性 Logit）
-    lightgcn / ngcf   协同过滤图（只用历史 served 边）
-    gat         同构 GAT
+Encoders:
+    none        input layer only (MF / Wide&Deep / pure elastic logit)
+    lightgcn / ngcf   collaborative-filtering graphs (served edges only)
+    gat         homogeneous GAT
     rgcn        R-GCN
-    hgat        HAN 式关系注意力 + 语义融合（可选弹性衰减）
+    hgat        HAN-style relation attention + semantic fusion (optional elastic decay)
     hgt         Heterogeneous Graph Transformer
     simplehgn   Simple-HGN
-  dual=True：在异构编码器旁边加一路 LightGCN 协同分支（只用 served 边 + 护工 ID），两路相加。
+  dual=True: adds a LightGCN collaborative branch (served edges + caregiver IDs) next to the heterogeneous encoder; the two are summed.
 """
 import torch
 import torch.nn as nn
@@ -48,7 +48,7 @@ class InputEncoder(nn.Module):
 
 
 class Elasticity(nn.Module):
-    """λ 模块。mode: personal / global / none；mixed=True 时加个体偏差 δ（混合 Logit）。"""
+    """lambda module. mode: personal / global / none; mixed=True adds an individual deviation delta (mixed logit)."""
 
     def __init__(self, g, K, hidden=(32, 64), mode="personal", mixed=False):
         super().__init__()
@@ -76,7 +76,7 @@ class Elasticity(nn.Module):
 
 
 class Penalty(nn.Module):
-    """φ_k(d)：linear = β_k·d；spline = 单调分段线性（各段斜率 softplus ≥ 0）。"""
+    """phi_k(d): linear = beta_k*d; spline = monotone piecewise linear (segment slopes softplus >= 0)."""
 
     def __init__(self, K, kind="linear", knots=6, init=1.3):
         super().__init__()
@@ -134,7 +134,7 @@ class MatchModel(nn.Module):
             self.wide = nn.Linear(K + fe * K, 1)
             self.x_e = g.x["elder"]
 
-    # ---------------------------------------------------------------- 编码
+    # ---------------------------------------------------------------- encode
     def _cf(self, g, ze, zc):
         r = g.rel("served")
         return lightgcn(ze, zc, r.dst, r.src, self.n_layers)
@@ -168,14 +168,14 @@ class MatchModel(nn.Module):
             oe, oc = [ze], [zc]
             for layer in self.layers:
                 ze, zc = layer(ze, zc, r.dst, r.src, w); oe.append(ze); oc.append(zc)
-            h = dict(h, elder=torch.cat(oe, -1), caregiver=torch.cat(oc, -1))   # NGCF 原文：各层拼接
+            h = dict(h, elder=torch.cat(oe, -1), caregiver=torch.cat(oc, -1))   # NGCF paper: concatenate layers
         if self.dual:
-            # 协同分支：老人没有 ID，表示 = 其历史护工 ID 向量的传播（item-based CF，天然归纳式）
+            # CF branch: elders have no ID; their vector = propagation of their past caregivers' IDs (item-based CF, inductive)
             ce, cc = self._cf(g, torch.zeros_like(h["elder"]), self.inp.emb["caregiver"].weight)
             h = dict(h, elder=h["elder"] + self.cf_gate * ce, caregiver=h["caregiver"] + self.cf_gate * cc)
         return h, lam
 
-    # ---------------------------------------------------------------- 打分
+    # ---------------------------------------------------------------- score
     def score(self, h, lam, e, c, d):
         if self.head == "widedeep":
             ze, zc = h["elder"][e], h["caregiver"][c]
@@ -188,7 +188,7 @@ class MatchModel(nn.Module):
         return s
 
     def decompose(self, h, lam, e, c, d):
-        """可解释分解：契合度、质量、各维度扣分。"""
+        """Explainable decomposition: fit, quality, per-dimension penalties."""
         ze, zc = F.normalize(h["elder"][e], dim=-1), F.normalize(h["caregiver"][c], dim=-1)
         fit = (ze * zc).sum(-1) / self.tau
         qual = self.bias(h["caregiver"])[c, 0]

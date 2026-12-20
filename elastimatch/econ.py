@@ -1,10 +1,10 @@
-"""经济学解释：把学到的敏感度换算成"愿意多走多少公里"（Willingness to Travel, WTT）。
+"""Economic interpretation: convert learned sensitivities into "willingness to travel" (WTT, km).
 
-效用里距离扣分 = λ_geo·φ_geo(距离/半径)。用平均边际：每公里扣分 ≈ λ_geo·φ_geo(0.5)/(0.5·r)，r 取平均服务半径。
-  方言 WTT（km）= λ_dialect·φ_dialect(0.70) / 每公里扣分   —— 0.70 ≈ 官话 vs 粤语 的失配度（互懂度 0.30）
-  技能 WTT（km）= λ_service·φ_service(0.50) / 每公里扣分   —— 技能覆盖从 100% 掉到 50%
-即："为了让护工说同一种方言 / 技能更全，这位老人愿意多接受多远的距离"。
-模拟器有真值（线性惩罚，B 相同可约掉），可以直接检验模型估计得准不准。
+Distance penalty = lambda_geo * phi_geo(dist/radius). Average marginal cost per km ≈ lambda_geo * phi_geo(0.5) / (0.5 r), r = mean service radius.
+  dialect WTT (km) = lambda_dialect * phi_dialect(0.70) / cost per km   -- 0.70 ≈ Mandarin vs Cantonese mismatch (intelligibility 0.30)
+  skill WTT (km)   = lambda_service * phi_service(0.50) / cost per km   -- skill coverage dropping from 100% to 50%
+i.e. "how much extra distance this elder would accept for a caregiver who speaks the same dialect / has the full skill set".
+The simulator has the ground truth (linear penalty; the common scale B cancels), so the estimate can be checked directly.
 """
 import numpy as np
 import pandas as pd

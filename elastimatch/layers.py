@@ -1,14 +1,14 @@
-"""图神经网络层（纯 PyTorch 实现，无 DGL / PyG 依赖）。
+"""Graph neural network layers (pure PyTorch, no DGL / PyG).
 
-  ElasticHGATLayer  Elastic-HGAT (λ仅入注意力)（修正后）：关系级 GAT + HAN 式语义注意力 + 多尺度弹性衰减
-  HGTLayer          Heterogeneous Graph Transformer（Hu et al., WWW 2020），可选弹性衰减
-  SimpleHGNLayer    Simple-HGN（Lv et al., KDD 2021）：边类型嵌入 + 残差注意力，可选弹性衰减
+  ElasticHGATLayer  Elastic HGAT: relation-level GAT + HAN-style semantic attention + multi-scale elastic decay
+  HGTLayer          Heterogeneous Graph Transformer (Hu et al., WWW 2020), optional elastic decay
+  SimpleHGNLayer    Simple-HGN (Lv et al., KDD 2021): edge-type embeddings + residual attention, optional elastic decay
   RGCNLayer         R-GCN（Schlichtkrull et al., 2018）
-  HomoGATLayer      同构 GAT
-  lightgcn / NGCFLayer  协同过滤图模型（He et al., SIGIR 2020 / Wang et al., SIGIR 2019）
+  HomoGATLayer      homogeneous GAT
+  lightgcn / NGCFLayer  collaborative-filtering graph models (He et al., SIGIR 2020 / Wang et al., SIGIR 2019)
 
-弹性衰减（所有带注意力的层通用）：ẽ = e − Σ_k β_{h,k}·λ_k(老人)·d_k，在 softmax 之前做减法，
-等价于 α ∝ exp(e)·exp(−βλd)。每个注意力头有自己的 β（可学习、恒正）。
+Elastic decay (shared by every attention layer): e~ = e - sum_k beta_{h,k} * lambda_k(elder) * d_k, subtracted before the softmax,
+i.e. alpha ∝ exp(e) * exp(-beta*lambda*d). Each attention head has its own beta (learnable, positive).
 """
 import math
 import torch
@@ -34,7 +34,7 @@ def segment_logsumexp(x, idx, n):
 
 
 def aggregate(msg, idx, n):
-    """msg: [E,H,dh] → [n, H*dh]（扁平 index_add 比逐头稀疏乘法快约 2 倍）。"""
+    """msg: [E,H,dh] -> [n, H*dh] (a flat index_add is ~2x faster than per-head sparse matmul)."""
     E = msg.shape[0]
     return torch.zeros(n, msg.shape[1] * msg.shape[2]).index_add_(0, idx, msg.reshape(E, -1))
 
@@ -138,7 +138,7 @@ class HGTLayer(nn.Module):
         return new
 
 
-# ======================================================================== 统一边表（同构视角）
+# ======================================================================== unified edge list (homogeneous view)
 def unified_edges(g, K):
     off = dict(elder=0, caregiver=g.n["elder"], category=g.n["elder"] + g.n["caregiver"])
     src, dst, et, d, has, el = [], [], [], [], [], []
@@ -223,7 +223,7 @@ class HomoGATLayer(nn.Module):
         return self.norm(x + self.drop(F.elu(aggregate(hx[src] * a[..., None], dst, N) + self.W_self(x)))), None
 
 
-# ======================================================================== 协同过滤图模型
+# ======================================================================== collaborative-filtering graph models
 def bipartite_norm(e_idx, c_idx, nE, nC):
     de = torch.zeros(nE).index_add_(0, e_idx, torch.ones(len(e_idx))).clamp(min=1)
     dc = torch.zeros(nC).index_add_(0, c_idx, torch.ones(len(c_idx))).clamp(min=1)
@@ -231,7 +231,7 @@ def bipartite_norm(e_idx, c_idx, nE, nC):
 
 
 def lightgcn(ze, zc, e_idx, c_idx, layers):
-    """LightGCN 传播：对称归一化邻居均值，无变换无激活，层平均。"""
+    """LightGCN propagation: symmetric-normalised neighbour mean, no transform / activation, layer average."""
     nE, nC = ze.shape[0], zc.shape[0]
     w = bipartite_norm(e_idx, c_idx, nE, nC)[:, None]
     oe, oc = [ze], [zc]

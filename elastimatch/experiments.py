@@ -1,9 +1,9 @@
-"""实验注册表 + 多进程运行器。
+"""Experiment registry + multi-process runner.
 
-三组实验：
-  bench    主对比：经典基线、图推荐、异构图模型、弹性注意力基线、ElastiMatch 各编码器版本、v2 及其消融
-  stress   设定错误压力测试：6 个模拟场景 × 关键模型
-  dispatch 派单：接单模型 + 一轮派单的多种策略（单独脚本，见 run.py）
+Three suites:
+  bench    main comparison: classic baselines, graph CF, heterogeneous GNNs, elastic-attention baseline, ElastiMatch encoders, v2 and its ablations
+  stress   misspecification stress tests: 6 simulated scenarios x key models
+  dispatch dispatch: acceptance model + several dispatch strategies for one round (see run.py)
 """
 import json
 import os
@@ -23,7 +23,7 @@ from .models import MatchModel
 from .train import Trainer, candidate_scores, rank_metrics
 from .coldstart import evaluate_cold_start
 
-G_BASE, G_CF, G_HET, G_EATT, G_EM, G_ABL = "经典基线", "图推荐基线", "异构图基线", "弹性注意力基线", "ElastiMatch", "v2 消融"
+G_BASE, G_CF, G_HET, G_EATT, G_EM, G_ABL = "Classic baseline", "Graph-CF baseline", "GNN baseline", "Elastic-attention baseline", "ElastiMatch", "v2 ablation"
 FAST_CF = dict(lr=0.05, epochs=300, eval_every=10)
 
 V2 = dict(encoder="hgat", elastic_attn=True, lam_mode="personal", mixed=True, head="utility", penalty="spline", dual=True)
@@ -38,49 +38,49 @@ def _abl(**kw):
 
 
 MODELS = {
-    # ---- 规则（不训练）
+    # ---- rules (no training)
     "Popularity": dict(rule="pop", group=G_BASE),
     "Nearest": dict(rule="nearest", group=G_BASE),
-    "Oracle": dict(rule="oracle", group="上界"),
-    # ---- 经典 / 推荐
+    "Oracle": dict(rule="oracle", group="Upper bound"),
+    # ---- classic / recommendation
     "MF-BPR": dict(m=dict(encoder="none", lam_mode="none", head="dot"), t=dict(loss="bpr", anchor=False), tc=FAST_CF, group=G_BASE),
     "Wide&Deep": dict(m=dict(encoder="none", lam_mode="none", head="widedeep"), t=dict(loss="bpr", anchor=False), tc=dict(lr=0.01, epochs=300, eval_every=10), group=G_BASE),
     "LightGCN": dict(m=dict(encoder="lightgcn", lam_mode="none", head="dot"), t=dict(loss="bpr", anchor=False), tc=FAST_CF, group=G_CF),
     "NGCF": dict(m=dict(encoder="ngcf", lam_mode="none", head="dot"), t=dict(loss="bpr", anchor=False), tc=dict(lr=0.01, epochs=200, eval_every=10), group=G_CF),
-    # ---- 图 / 异构图
+    # ---- graph / heterogeneous graph
     "GAT": dict(m=dict(encoder="gat", elastic_attn=False, lam_mode="none", head="dot"), t=dict(loss="bpr", anchor=False), group=G_HET),
     "R-GCN": dict(m=dict(encoder="rgcn", elastic_attn=False, lam_mode="none", head="dot"), t=dict(loss="bpr", anchor=False), group=G_HET),
     "HAN-style HGAT": dict(m=dict(encoder="hgat", elastic_attn=False, lam_mode="none", head="dot"), t=dict(loss="bpr", anchor=False), group=G_HET),
     "HGT": dict(m=dict(encoder="hgt", elastic_attn=False, lam_mode="none", head="dot"), t=dict(loss="bpr", anchor=False), group=G_HET),
     "SimpleHGN": dict(m=dict(encoder="simplehgn", elastic_attn=False, lam_mode="none", head="dot"), t=dict(loss="bpr", anchor=False), group=G_HET),
-    "Elastic-HGAT (λ仅入注意力)": dict(m=dict(encoder="hgat", elastic_attn=True, lam_mode="personal", head="dot"), t=dict(loss="bpr", anchor=True), group=G_EATT),
-    # ---- ElastiMatch：弹性效用头接到不同编码器上
+    "Elastic-HGAT (λ in attention only)": dict(m=dict(encoder="hgat", elastic_attn=True, lam_mode="personal", head="dot"), t=dict(loss="bpr", anchor=True), group=G_EATT),
+    # ---- ElastiMatch: the elastic utility head on different encoders
     "ElastiMatch v1 (HGAT)": dict(m=dict(encoder="hgat"), t=dict(loss="choice", anchor=True), group=G_EM),
     "ElastiMatch-HGT": dict(m=dict(encoder="hgt"), t=dict(loss="choice", anchor=True), group=G_EM),
     "ElastiMatch-SimpleHGN": dict(m=dict(encoder="simplehgn"), t=dict(loss="choice", anchor=True), group=G_EM),
     "ElastiMatch-LightGCN": dict(m=dict(encoder="lightgcn", elastic_attn=False), t=dict(loss="choice", anchor=True), tc=FAST_CF, group=G_EM),
-    "ElastiMatch v2 (完整版)": dict(m=V2, t=V2T, group=G_EM),
-    # ---- v2 消融
-    "v2 − LightGCN 协同分支": dict(zip(("m", "t"), _abl(dual=False)), group=G_ABL),
-    "v2 − 混合 Logit δ": dict(zip(("m", "t"), _abl(mixed=False)), group=G_ABL),
-    "v2 − 单调样条(改线性)": dict(zip(("m", "t"), _abl(penalty="linear")), group=G_ABL),
-    "v2 − 对比正则": dict(zip(("m", "t"), _abl(cl=False)), group=G_ABL),
-    "v2 − 种子锚点": dict(zip(("m", "t"), _abl(anchor=False)), group=G_ABL),
-    "v2 − 弹性注意力": dict(zip(("m", "t"), _abl(elastic_attn=False)), group=G_ABL),
-    "v2 − 弹性效用头": dict(zip(("m", "t"), _abl(head="dot", penalty="linear")), group=G_ABL),
-    "v2 λ 不个性化": dict(zip(("m", "t"), _abl(lam_mode="global", mixed=False)), group=G_ABL),
-    "v2 − 选择集似然(改 BPR)": dict(zip(("m", "t"), _abl(loss="bpr")), group=G_ABL),
+    "ElastiMatch v2 (full)": dict(m=V2, t=V2T, group=G_EM),
+    # ---- v2 ablations
+    "v2 − LightGCN CF branch": dict(zip(("m", "t"), _abl(dual=False)), group=G_ABL),
+    "v2 − mixed-logit δ": dict(zip(("m", "t"), _abl(mixed=False)), group=G_ABL),
+    "v2 − spline → linear": dict(zip(("m", "t"), _abl(penalty="linear")), group=G_ABL),
+    "v2 − contrastive reg.": dict(zip(("m", "t"), _abl(cl=False)), group=G_ABL),
+    "v2 − seed anchors": dict(zip(("m", "t"), _abl(anchor=False)), group=G_ABL),
+    "v2 − elastic attention": dict(zip(("m", "t"), _abl(elastic_attn=False)), group=G_ABL),
+    "v2 − elastic utility head": dict(zip(("m", "t"), _abl(head="dot", penalty="linear")), group=G_ABL),
+    "v2 global λ": dict(zip(("m", "t"), _abl(lam_mode="global", mixed=False)), group=G_ABL),
+    "v2 − choice loss (→ BPR)": dict(zip(("m", "t"), _abl(loss="bpr")), group=G_ABL),
 }
 BENCH = list(MODELS)
-STRESS = ["Nearest", "Oracle", "Wide&Deep", "LightGCN", "HGT", "Elastic-HGAT (λ仅入注意力)", "ElastiMatch v1 (HGAT)",
-          "ElastiMatch v2 (完整版)"]
-SAVE_MODELS = {"ElastiMatch v2 (完整版)", "ElastiMatch v1 (HGAT)", "Elastic-HGAT (λ仅入注意力)"}
+STRESS = ["Nearest", "Oracle", "Wide&Deep", "LightGCN", "HGT", "Elastic-HGAT (λ in attention only)", "ElastiMatch v1 (HGAT)",
+          "ElastiMatch v2 (full)"]
+SAVE_MODELS = {"ElastiMatch v2 (full)", "ElastiMatch v1 (HGAT)", "Elastic-HGAT (λ in attention only)"}
 
 _CACHE = {}
 
 
-YELP = ["Popularity", "Nearest", "MF-BPR", "Wide&Deep", "LightGCN", "HGT", "SimpleHGN", "Elastic-HGAT (λ仅入注意力)",
-        "ElastiMatch v1 (HGAT)", "ElastiMatch-HGT", "ElastiMatch v2 (完整版)", "v2 − 弹性效用头", "v2 λ 不个性化"]
+YELP = ["Popularity", "Nearest", "MF-BPR", "Wide&Deep", "LightGCN", "HGT", "SimpleHGN", "Elastic-HGAT (λ in attention only)",
+        "ElastiMatch v1 (HGAT)", "ElastiMatch-HGT", "ElastiMatch v2 (full)", "v2 − elastic utility head", "v2 global λ"]
 
 
 def get_graph(scenario, fast):
@@ -160,7 +160,7 @@ def run_suite(jobs, out_path, workers=4, threads=2, fast=False, out_dir="outputs
                 done.add((r["suite_scenario"], r["name"], r["seed"] if r["seed"] != -1 else 0))
     todo = [j for j in jobs if (j[0], j[1], j[2]) not in done
             and not ("rule" in MODELS[j[1]] and (j[0], j[1], 0) in done)]
-    # 规则类只跑一次
+    # rule-based methods run once
     seen, todo2 = set(), []
     for j in todo:
         if "rule" in MODELS[j[1]]:
@@ -168,7 +168,7 @@ def run_suite(jobs, out_path, workers=4, threads=2, fast=False, out_dir="outputs
                 continue
             seen.add((j[0], j[1]))
         todo2.append(j)
-    print(f"共 {len(jobs)} 个任务，待运行 {len(todo2)} 个，{workers} 个进程 × {threads} 线程", flush=True)
+    print(f"{len(jobs)} jobs, {len(todo2)} to run, {workers} processes x {threads} threads", flush=True)
     t0 = time.time()
     args = [(sc, n, s, fast, out_dir, threads) for sc, n, s in todo2]
     with ProcessPoolExecutor(max_workers=workers) as ex:
@@ -178,7 +178,7 @@ def run_suite(jobs, out_path, workers=4, threads=2, fast=False, out_dir="outputs
             with open(out_path, "a") as fh:
                 fh.write(json.dumps(r, ensure_ascii=False) + "\n")
             if "error" in r:
-                print(f"[{k}/{len(args)}] 失败 {r['job']}\n{r['error']}", flush=True)
+                print(f"[{k}/{len(args)}] FAILED {r['job']}\n{r['error']}", flush=True)
             else:
                 print(f"[{k}/{len(args)}] {time.time()-t0:6.0f}s  {r['suite_scenario']:13s} {r['name']:28s} seed {r['seed']:2d}  "
-                      f"R@10 {r['test']['recall']:.4f}  N@10 {r['test']['ndcg']:.4f}  冷启动 {r['cold']['inductive']['recall']:.4f}", flush=True)
+                      f"R@10 {r['test']['recall']:.4f}  N@10 {r['test']['ndcg']:.4f}  cold {r['cold']['inductive']['recall']:.4f}", flush=True)

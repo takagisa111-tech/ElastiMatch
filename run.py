@@ -1,15 +1,15 @@
-"""ElastiMatch 一键实验入口。
+"""ElastiMatch experiment entry point.
 
-    python run.py bench                 # 主对比 + 消融（26 个模型 × 3 个种子）
-    python run.py stress                # 6 个模拟场景的压力测试
-    python run.py dispatch              # 双边接单模型 + 派单策略对比（需先跑 bench 的种子 0）
-    python run.py yelp --yelp-dir ~/Downloads/yelp_dataset   # 真实数据代理验证（需自行下载 Yelp 数据集）
-    python run.py all                   # 依次全跑（不含 yelp）
-常用参数：
-    --workers 6 --threads 2             # 并行进程数 × 每进程线程数（默认按 CPU 核数自动设置）
-    --fast                              # 小规模数据快速检查（几分钟），结果写到 outputs_fast/
+    python run.py bench                 # main comparison + ablations (26 models x 3 seeds)
+    python run.py stress                # stress tests on 6 simulated scenarios
+    python run.py dispatch              # acceptance model + dispatch strategies (needs seed 0 of bench)
+    python run.py yelp --yelp-dir ~/Downloads/yelp_dataset   # real-data proxy validation (download Yelp yourself)
+    python run.py all                   # everything except yelp
+Common options:
+    --workers 6 --threads 2             # processes x threads per process (defaults derived from CPU count)
+    --fast                              # small data, quick check (a few minutes); results go to outputs_fast/
     --seeds 0 1 2
-中断后重跑会自动跳过已完成的任务。
+Re-running skips jobs that already finished.
 """
 import argparse
 import json
@@ -54,7 +54,7 @@ def dispatch_suite(out_dir, fast):
     os.makedirs(os.path.join(out_dir, "dispatch"), exist_ok=True)
     allr.to_csv(os.path.join(out_dir, "dispatch", "dispatch_rounds.csv"))
     json.dump(acc_metrics, open(os.path.join(out_dir, "dispatch", "acceptance_metrics.json"), "w"), ensure_ascii=False, indent=1)
-    print("接单模型（测试集报价）：", acc_metrics)
+    print("Acceptance model (test offers):", acc_metrics)
     print(allr.groupby(level=0).mean().drop(columns="round").round(4).to_string())
 
 
@@ -87,7 +87,7 @@ def main():
         os.environ["ELASTIMATCH_YELP_DIR"] = os.path.expanduser(a.yelp_dir)
         os.environ["ELASTIMATCH_YELP_CACHE"] = os.path.abspath(os.path.join(out_dir, "yelp_cache.pkl"))
         from elastimatch.experiments import get_graph
-        get_graph("yelp", False)          # 主进程先读一遍并缓存，子进程直接读缓存
+        get_graph("yelp", False)          # load once in the main process and cache; workers read the cache
         seeds = a.seeds or [0, 1, 2]
         jobs = [("yelp", n, s) for s in seeds for n in (a.only or YELP)]
         run_suite(jobs, os.path.join(out_dir, "yelp.jsonl"), a.workers, a.threads, False, out_dir)

@@ -1,15 +1,15 @@
-"""养老服务模拟器 v2。
+"""Elderly-care matching simulator (v2).
 
-模拟器的设计要点：
-1. 校准（calibrated=True）
-   - 年龄结构：按第七次人口普查，60–69 岁占 60 岁以上人口的 55.83%，80 岁以上约占 13.6%。
-   - 失能：参照 CHARLS/CLHLS 文献，60 岁以上人群 ADL 失能率约 26%，且随年龄上升。
-     先按此生成"总体老人"，再按失能程度加权抽取平台用户（越失能越需要上门服务），
-     即平台用户是总体的一个有偏子样本，而不是随机样本。
-2. 双边：护工收到派单后以概率 σ(acc_logit) 接单。护工有自己的敏感度 μ：
-   在意距离（年龄大的更在意）、在意工作量（经验少的更怕重度失能老人）、在意收入。
-   被拒后老人选下一位，最多 max_offers 次。全部报价记录（含拒单）存进 offers。
-3. 设定错误场景（scenario），见 config.SCENARIOS：检验"新算法赢是不是只因为它和模拟器用了同一个函数形式"。
+Design:
+1. Calibration (calibrated=True)
+   - Age structure: per China's 7th census, ages 60-69 are 55.83% of the 60+ population and 80+ about 13.6%.
+   - Disability: per the CHARLS / CLHLS literature, ADL disability among people 60+ is about 26% and rises with age.
+     A general elderly population is drawn first, then platform users are sampled with weights rising in disability
+     (more disabled people need home care more), so platform users are a biased subsample, not a random one.
+2. Two-sided: a caregiver accepts an offer with probability sigmoid(acc_logit). Caregivers have their own sensitivities mu:
+   distance (older caregivers care more), workload (less experienced caregivers avoid severely disabled elders), and pay.
+   After a decline the elder picks the next caregiver, up to max_offers times. All offers (including declines) are logged.
+3. Misspecification scenarios (scenario), see config.SCENARIOS: does the new model win only because it shares the simulator's functional form?
 """
 import numpy as np
 import pandas as pd
@@ -18,22 +18,22 @@ from .config import SimConfig
 from .data import MatchData, split_by_time
 from .dialect import PROVINCES, sample_dialect, dialect_similarity
 
-CITIES = [  # 城市, 省份, 纬度, 经度, 权重
-    ("上海", "上海", 31.23, 121.47, 1.3), ("北京", "北京", 39.90, 116.40, 1.3),
-    ("广州", "广东", 23.13, 113.26, 1.1), ("深圳", "广东", 22.54, 114.06, 0.9),
-    ("成都", "四川", 30.57, 104.07, 1.0), ("杭州", "浙江", 30.27, 120.16, 0.9),
-    ("武汉", "湖北", 30.59, 114.31, 0.9), ("长沙", "湖南", 28.23, 112.94, 0.8),
-    ("南昌", "江西", 28.68, 115.86, 0.7), ("福州", "福建", 26.07, 119.30, 0.7),
+CITIES = [  # city, province, lat, lon, weight
+    ("Shanghai", "Shanghai", 31.23, 121.47, 1.3), ("Beijing", "Beijing", 39.90, 116.40, 1.3),
+    ("Guangzhou", "Guangdong", 23.13, 113.26, 1.1), ("Shenzhen", "Guangdong", 22.54, 114.06, 0.9),
+    ("Chengdu", "Sichuan", 30.57, 104.07, 1.0), ("Hangzhou", "Zhejiang", 30.27, 120.16, 0.9),
+    ("Wuhan", "Hubei", 30.59, 114.31, 0.9), ("Changsha", "Hunan", 28.23, 112.94, 0.8),
+    ("Nanchang", "Jiangxi", 28.68, 115.86, 0.7), ("Fuzhou", "Fujian", 26.07, 119.30, 0.7),
 ]
-LABOR_SOURCE = {"安徽": 3, "河南": 3, "四川": 3, "湖南": 2, "江西": 2, "广西": 2, "贵州": 2, "湖北": 1.5,
-                "河北": 1, "甘肃": 1, "重庆": 1.5, "江苏": 1, "山东": 1, "广东": 1, "福建": 0.8}
+LABOR_SOURCE = {"Anhui": 3, "Henan": 3, "Sichuan": 3, "Hunan": 2, "Jiangxi": 2, "Guangxi": 2, "Guizhou": 2, "Hubei": 1.5,
+                "Hebei": 1, "Gansu": 1, "Chongqing": 1.5, "Jiangsu": 1, "Shandong": 1, "Guangdong": 1, "Fujian": 0.8}
 CATEGORY_NAMES = [
-    ["代买代办", "陪同散步", "聊天陪伴", "家政保洁", "助餐送餐"],
-    ["助浴", "洗衣整理", "陪同就医", "理发修甲", "用药提醒"],
-    ["协助如厕", "协助进食", "起居照料", "康复陪练", "生活能力训练"],
-    ["血压血糖监测", "压疮预防", "管路护理协助", "认知症照护", "慢病管理"],
-    ["鼻饲护理", "导尿护理", "伤口换药", "康复理疗", "术后护理"],
-    ["临终关怀", "吸痰护理", "重度失能全护", "造口护理", "气切护理"],
+    ["Errands", "Walking companion", "Companionship chat", "Housekeeping", "Meal delivery"],
+    ["Bathing assistance", "Laundry", "Hospital escort", "Haircut & nail care", "Medication reminders"],
+    ["Toileting assistance", "Feeding assistance", "Daily-living care", "Rehab exercise", "ADL training"],
+    ["BP & glucose monitoring", "Pressure-ulcer prevention", "Tube care assistance", "Dementia care", "Chronic disease management"],
+    ["Nasogastric feeding", "Urinary catheter care", "Wound dressing", "Physiotherapy", "Post-operative care"],
+    ["Hospice care", "Sputum suction", "Total care (severe disability)", "Stoma care", "Tracheostomy care"],
 ]
 RIGID_SEVERITY = 3
 DIMS = ["geo", "dialect", "service"]
@@ -54,19 +54,19 @@ def _jitter(lat, lon, km, n, rng):
     return lat + rng.normal(0, km, n) / 111.0, lon + rng.normal(0, km, n) / (111.0 * np.cos(np.radians(lat)))
 
 
-# ---------------------------------------------------------------- 老人画像
+# ---------------------------------------------------------------- elder profiles
 def sample_elder_profiles(n, cfg, rng):
-    if not cfg.calibrated:   # 非校准设定：年龄 U(60,95)，失能/收入独立均匀
+    if not cfg.calibrated:   # uncalibrated: age U(60,95), disability / income independent uniform
         return rng.uniform(60, 95, n), rng.integers(0, 6, n), rng.integers(1, 6, n)
     pool = n * 6
-    band = rng.choice(3, pool, p=[0.5583, 0.3057, 0.1360])          # 七普：60-69 / 70-79 / 80+
+    band = rng.choice(3, pool, p=[0.5583, 0.3057, 0.1360])          # 7th census: 60-69 / 70-79 / 80+
     lo, hi = np.array([60, 70, 80])[band], np.array([70, 80, 96])[band]
     age = rng.uniform(lo, hi)
-    p_any = sigmoid(-2.2 + 0.09 * (age - 60))                         # 总体失能率≈26%，随年龄上升
+    p_any = sigmoid(-2.2 + 0.09 * (age - 60))                         # overall disability ~26%, rising with age
     any_d = rng.random(pool) < p_any
-    heavy = np.clip(rng.normal(1.6 + 0.05 * (age - 60), 1.1), 1, 5)   # 越老越重
+    heavy = np.clip(rng.normal(1.6 + 0.05 * (age - 60), 1.1), 1, 5)   # older -> more severe
     dis = np.where(any_d, np.round(heavy), 0).astype(int)
-    w = 0.3 + dis                                                     # 平台用户的选择偏差
+    w = 0.3 + dis                                                     # selection bias of platform users
     idx = rng.choice(pool, n, replace=False, p=w / w.sum())
     inc = rng.choice(np.arange(1, 6), n, p=[0.25, 0.30, 0.25, 0.13, 0.07])
     return age[idx], dis[idx], inc
@@ -85,7 +85,7 @@ def true_sensitivity(age, dis, inc, cfg, rng):
 
 
 def true_penalty(lam, mis, sim, age, dis, scenario):
-    """真实效用里的失配扣分（模型看不到函数形式）。"""
+    """Mismatch penalty in the true utility (the model never sees this functional form)."""
     dg, dd, ds = mis[:, 0], mis[:, 1], mis[:, 2]
     lg, ld, ls = lam[:, 0], lam[:, 1], lam[:, 2]
     if scenario == "nonlinear":
@@ -106,7 +106,7 @@ def simulate(cfg: SimConfig = SimConfig()) -> MatchData:
     cats["cat_id"] = np.arange(len(cats))
     cat_sev = cats.severity.values
 
-    # ---------------- 老人
+    # ---------------- elders
     nE = cfg.n_elders
     e_city = rng.choice(len(CITIES), nE, p=city_w)
     age, dis, inc = sample_elder_profiles(nE, cfg, rng)
@@ -129,7 +129,7 @@ def simulate(cfg: SimConfig = SimConfig()) -> MatchData:
     needs = np.array(needs)
     need_max = np.zeros(nE, int); np.maximum.at(need_max, needs[:, 0], cat_sev[needs[:, 1]])
 
-    # ---------------- 护理员
+    # ---------------- caregivers
     nC = cfg.n_caregivers
     c_city = rng.choice(len(CITIES), nC, p=city_w)
     c_age = rng.uniform(20, 55, nC)
@@ -144,7 +144,7 @@ def simulate(cfg: SimConfig = SimConfig()) -> MatchData:
     c_lat, c_lon = _jitter(np.array([CITIES[c][2] for c in c_city]), np.array([CITIES[c][3] for c in c_city]),
                            cfg.carer_spread_km, nC, rng)
     quality = 0.06 * (exp_y - 8) + 0.08 * (cert - 2.5) + rng.normal(0, 0.30, nC)
-    # 护工侧真值敏感度（双边）：距离 / 工作量 / 收入
+    # caregiver-side true sensitivities (two-sided): distance / workload / pay
     mu_true = np.stack([sigmoid(-0.5 + 0.06 * (c_age - 37) + rng.normal(0, 0.3, nC)),
                         sigmoid(0.3 - 0.25 * (exp_y - 8) + rng.normal(0, 0.3, nC)),
                         sigmoid(rng.normal(0, 0.8, nC))], 1)
@@ -157,7 +157,7 @@ def simulate(cfg: SimConfig = SimConfig()) -> MatchData:
         skills += [(c, s) for s in sorted(rng.choice(allowed, k, replace=False, p=w / w.sum()))]
     skills = np.array(skills)
 
-    # ---------------- 候选对（R1 地理可达）
+    # ---------------- candidate pairs (R1: geographically reachable)
     cand = []
     for ci in range(len(CITIES)):
         E = np.where(e_city == ci)[0]; C = np.where(c_city == ci)[0]
@@ -176,7 +176,7 @@ def simulate(cfg: SimConfig = SimConfig()) -> MatchData:
                               d_geo=np.clip(dist / radius[cc], 0, 1), d_dialect=1 - sim, d_service=1 - cover,
                               feasible=rigid_ok))
 
-    # ---------------- 真实效用与接单
+    # ---------------- true utility and acceptance
     fe = pairs[pairs.feasible].reset_index(drop=True)
     fe_e, fe_c = fe.elder.values, fe.caregiver.values
     mis = fe[["d_geo", "d_dialect", "d_service"]].values
@@ -229,7 +229,7 @@ def simulate(cfg: SimConfig = SimConfig()) -> MatchData:
     pt = (orders.groupby(["elder", "caregiver"]).agg(t=("episode", "first"), n_orders=("seq", "size"),
                                                      avg_rating=("rating", "mean")).reset_index())
     inter = split_by_time(pt, is_cold, cfg.seed_min_orders, cfg.seed_min_rating)
-    # 报价记录跟随所在 episode 的切分（被拒的报价也归入同一 split）
+    # offers inherit the split of their episode (declined offers go to the same split)
     ep_split = inter.set_index(["elder", "t"]).split
     key = list(zip(offers.elder, offers.episode))
     offers["split"] = [ep_split.get(k, "cold_test" if is_cold[k[0]] else "train") for k in key]

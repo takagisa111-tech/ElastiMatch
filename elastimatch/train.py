@@ -1,13 +1,13 @@
-"""训练与评估。
+"""Training and evaluation.
 
-损失（可组合）：
-  choice  选择集似然：L = −log softmax_{可行候选}(s)[被选中者]，候选集已被刚性规则剪到几十人，可精确计算
-  bpr     两阶段负采样 BPR：前 warmup 轮随机负样本，之后 50% 困难负样本；负样本只取可行候选
-  anchor  种子锚点：mean(1 − cos(z_e, z_c))
-  cl      对比正则（SimGCL/XSimGCL 思路）：对最终嵌入加两份方向随机噪声，InfoNCE 拉近同一节点的两份视图、
-          推开不同节点——本质是让嵌入在单位球上分布更均匀，缓解稀疏数据下的表示坍缩
-  mixed   混合 Logit 个体偏差 δ 的 L2
-防泄漏：每轮把训练正样本随机二分——一半当 served 消息边，一半当监督目标。
+Losses (combinable):
+  choice  choice-set likelihood: L = -log softmax_{feasible candidates}(s)[chosen]; hard rules shrink the set to a few dozen, so it is exact
+  bpr     BPR with two-stage negative sampling: random negatives during warm-up, then 50% hard negatives; negatives come from feasible candidates
+  anchor  seed anchors: mean(1 - cos(z_e, z_c))
+  cl      contrastive regulariser (SimGCL / XSimGCL idea): two noisy views of the final embeddings; InfoNCE pulls views of the same node
+          together and pushes different nodes apart, spreading embeddings on the unit sphere and preventing collapse on sparse data
+  mixed   L2 on the mixed-logit individual deviation delta
+Leakage guard: each epoch the training positives are split in half - one half are served message edges, the other half supervision targets.
 """
 import copy
 import time
@@ -38,7 +38,7 @@ class Trainer:
         self.rng = np.random.default_rng(tcfg.seed)
         tr = g.train_pairs
         pos_idx = g.pair_index(tr[:, 0], tr[:, 1])
-        assert (pos_idx >= 0).all(), "训练正样本必须在可行候选集中"
+        assert (pos_idx >= 0).all(), "training positives must be feasible candidates"
         self.pos_idx = torch.as_tensor(pos_idx)
         self.pos_e = torch.as_tensor(tr[:, 0], dtype=torch.long)
         is_pos = np.zeros(len(g.cand_e), bool); is_pos[pos_idx] = True

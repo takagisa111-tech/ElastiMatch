@@ -1,12 +1,12 @@
-"""双边匹配：护工接单模型。
+"""Two-sided matching: caregiver acceptance model.
 
-平台能观察到每一次派单报价的结果（接 / 拒）。用它学"护工 c 接老人 e 这一单的概率"：
+The platform observes the outcome of every dispatch offer (accept / decline). We learn P(caregiver c accepts elder e):
     logit p̂(e,c) = b0 + q·x_c − Σ_j μ_j(c)·f_j(e,c)
-    不使用推荐模型学到的嵌入：嵌入是用"训练集里被雇佣的对"学出来的，训练集里接单的报价恰好就是这些对，
-    把嵌入相似度喂给接单模型会造成标签泄漏（训练时看起来很准，测试时失效）。
-    μ(c) = softplus(MLP(护工画像))      ← 护工侧的"需求弹性"：对距离、工作量、收入、方言的敏感度
-    f    = [距离/半径, 老人失能(工作量), 老人收入低(报酬低), 1−方言互懂度]
-对照：constant（全局接单率）、logreg（同样的特征，但所有护工共享一套系数，不个性化）。
+    Embeddings from the recommender are NOT used: they were learned from training-set hires, which are exactly the accepted
+    training offers, so feeding embedding similarity to the acceptance model would leak the label.
+    mu(c) = softplus(MLP(caregiver profile))   <- caregiver-side elasticity: sensitivity to distance, workload, pay and dialect
+    f     = [distance/radius, elder disability (workload), low elder income (low pay), 1 - dialect intelligibility]
+Baselines: constant (global acceptance rate), logreg (same features, one shared coefficient vector, not personalised).
 """
 import numpy as np
 import torch

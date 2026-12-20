@@ -1,5 +1,5 @@
-"""汇总全部实验结果并作图。用法：python analyze.py [--out outputs]
-产出：outputs/report.md + outputs/fig_*.png
+"""Aggregate all experiment results and draw the figures. Usage: python analyze.py [--out outputs]
+Outputs: outputs/report.md + outputs/fig_*.png
 """
 import argparse
 import json
@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
 warnings.filterwarnings("ignore")
-plt.rcParams["font.sans-serif"] = ["PingFang SC", "Heiti SC", "Noto Sans CJK SC", "SimHei", "Microsoft YaHei",
+plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial",
                                    "Arial Unicode MS", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 for k, v in {"axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": "#bbbbbb",
@@ -23,8 +23,8 @@ for k, v in {"axes.spines.top": False, "axes.spines.right": False, "axes.edgecol
              "axes.axisbelow": True, "figure.dpi": 150, "savefig.bbox": "tight", "font.size": 10}.items():
     plt.rcParams[k] = v
 BLUE, ORANGE, AQUA, GRAY, LBLUE, TEXT2 = "#257de0", "#f47230", "#00b894", "#9a9a9a", "#9cc3f0", "#666666"
-GROUP_COLOR = {"经典基线": GRAY, "图推荐基线": GRAY, "异构图基线": GRAY, "弹性注意力基线": ORANGE,
-               "ElastiMatch": BLUE, "v2 消融": LBLUE, "上界": "#555555"}
+GROUP_COLOR = {"Classic baseline": GRAY, "Graph-CF baseline": GRAY, "GNN baseline": GRAY, "Elastic-attention baseline": ORANGE,
+               "ElastiMatch": BLUE, "v2 ablation": LBLUE, "Upper bound": "#555555"}
 
 
 def load(path):
@@ -56,7 +56,7 @@ def ms(x):
 
 
 def bench_table(df, order):
-    lines = ["| 模型 | 分组 | Recall@10 | NDCG@10 | MRR | 冷启动 Recall@10 | λ 恢复 ρ | WTT 恢复 ρ |", "|---|---|---|---|---|---|---|---|"]
+    lines = ["| Model | Group | Recall@10 | NDCG@10 | MRR | Cold-start Recall@10 | λ recovery ρ | WTT recovery ρ |", "|---|---|---|---|---|---|---|---|"]
     for n in order:
         d = df[df.name == n]
         if len(d) == 0:
@@ -80,14 +80,14 @@ def fig_bench(df, order, out):
     if "Oracle" in set(df.name):
         orc = df[df.name == "Oracle"].recall.mean()
         ax.axvline(orc, color="#191919", lw=1, ls="--")
-        ax.text(orc, len(names) - 0.4, f"上界（真实效用）{orc:.3f} ", fontsize=8, color=TEXT2, ha="right", va="bottom")
+        ax.text(orc, len(names) - 0.4, f"upper bound (true utility) {orc:.3f} ", fontsize=8, color=TEXT2, ha="right", va="bottom")
         ax.set_xlim(lo, orc + 0.03)
     ax.set_yticks(y); ax.set_yticklabels(names, fontsize=9)
     ns = int(df[df.seed >= 0].groupby("name").seed.nunique().max() or 1)
-    ax.set_xlabel(f"测试集 Recall@10（{ns} 个随机种子" + ("均值 ± 标准差）" if ns > 1 else "）"))
-    leg = [("基线（经典 / 图推荐 / 异构图）", GRAY), ("弹性注意力基线", ORANGE), ("ElastiMatch", BLUE), ("v2 消融", LBLUE)]
+    ax.set_xlabel(f"Test Recall@10 ({ns} random seed" + ("s, mean ± std)" if ns > 1 else ")"))
+    leg = [("Baselines (classic / graph CF / GNN)", GRAY), ("Elastic-attention baseline", ORANGE), ("ElastiMatch", BLUE), ("v2 ablation", LBLUE)]
     ax.legend(handles=[Patch(color=c, label=l) for l, c in leg], loc="upper left", bbox_to_anchor=(1.01, 1), frameon=False, fontsize=8.5)
-    ax.set_title("主对比与消融（基础场景）", loc="left", fontsize=12)
+    ax.set_title("Main comparison and ablations (base scenario)", loc="left", fontsize=12)
     fig.savefig(os.path.join(out, "fig_bench.png")); plt.close(fig)
 
 
@@ -96,7 +96,7 @@ def stress_tables(df_bench, df_stress, out):
     piv = df.groupby(["name", "scenario"]).recall.mean().unstack()
     near, orc = piv.loc["Nearest"], piv.loc["Oracle"]
     gap = (piv - near) / (orc - near)
-    models = [m for m in ["Wide&Deep", "LightGCN", "HGT", "Elastic-HGAT (λ仅入注意力)", "ElastiMatch v1 (HGAT)", "ElastiMatch v2 (完整版)"] if m in gap.index]
+    models = [m for m in ["Wide&Deep", "LightGCN", "HGT", "Elastic-HGAT (λ in attention only)", "ElastiMatch v1 (HGAT)", "ElastiMatch v2 (full)"] if m in gap.index]
     cols = [c for c in ["base", "nonlinear", "interaction", "hidden_lambda", "noisy", "sparse"] if c in gap.columns]
     gap = gap.loc[models, cols]
     fig, ax = plt.subplots(figsize=(1.3 * len(cols) + 2.5, 0.5 * len(models) + 1.3))
@@ -105,11 +105,11 @@ def stress_tables(df_bench, df_stress, out):
         for j in range(len(cols)):
             v = gap.values[i, j]
             ax.text(j, i, f"{v:.0%}", ha="center", va="center", fontsize=9, color="white" if v > 0.55 else "#191919")
-    lab = {"base": "基础(线性)", "nonlinear": "非线性", "interaction": "交互效应", "hidden_lambda": "λ与画像无关",
-           "noisy": "高噪声", "sparse": "数据稀疏"}
+    lab = {"base": "base (linear)", "nonlinear": "nonlinear", "interaction": "interaction", "hidden_lambda": "λ ⟂ profile",
+           "noisy": "noisy", "sparse": "sparse"}
     ax.set_xticks(range(len(cols))); ax.set_xticklabels([lab[c] for c in cols])
     ax.set_yticks(range(len(models))); ax.set_yticklabels(models); ax.grid(False)
-    ax.set_title("压力测试：填补了\"最近距离 → 真实效用上界\"差距的多少", loc="left", fontsize=11.5)
+    ax.set_title("Stress test: share of the nearest → oracle gap closed", loc="left", fontsize=11.5)
     fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
     fig.savefig(os.path.join(out, "fig_stress.png")); plt.close(fig)
     raw = piv.loc[[m for m in ["Nearest"] + models + ["Oracle"] if m in piv.index], cols]
@@ -122,7 +122,7 @@ def model_artifacts(out):
     from elastimatch.config import ModelConfig
     from elastimatch.econ import willingness_to_travel, wtt_table
     res = {}
-    name = "ElastiMatch v2 (完整版)"
+    name = "ElastiMatch v2 (full)"
     fn = lambda sc: os.path.join(out, "models", f"{sc}__{name}.pt".replace(" ", "_").replace("/", "_"))
     if not os.path.exists(fn("base")):
         return res
@@ -131,9 +131,9 @@ def model_artifacts(out):
     with torch.no_grad():
         _, lam = m(g)
     lam = lam.numpy(); el = data.elders
-    # λ 恢复图
+    # lambda recovery figure
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), sharey=True)
-    titles = ["λ_geo 距离", "λ_dialect 方言", "λ_service 技能"]
+    titles = ["λ_geo (distance)", "λ_dialect", "λ_service (skills)"]
     for k, ax in enumerate(axes):
         pos = np.arange(6)
         b1 = ax.boxplot([data.lam_true[el.disability == d, k] for d in range(6)], positions=pos - 0.18, widths=0.3,
@@ -147,16 +147,16 @@ def model_artifacts(out):
                 m_.set(color="#191919", lw=1.5)
         rho = pd.Series(lam[:, k]).corr(pd.Series(data.lam_true[:, k]), method="spearman")
         ax.set_title(f"{titles[k]}  ρ = {rho:.2f}", loc="left", fontsize=10.5)
-        ax.set_xticks(pos); ax.set_xticklabels(range(6)); ax.set_xlabel("失能等级")
-        ax.legend([b1["boxes"][0], b2["boxes"][0]], ["真值 λ*", "学到的 λ"], frameon=False, fontsize=8.5, loc="upper left")
-    fig.suptitle("v2 学到的需求敏感度 vs 模拟器真值", x=0.01, ha="left", fontsize=12)
-    fig.text(0.01, -0.03, "注：效用里起作用的是 λ·φ(d)，λ 的绝对水平不可辨识（可与 φ 互相缩放），应看排序（ρ）与随失能等级的趋势。",
+        ax.set_xticks(pos); ax.set_xticklabels(range(6)); ax.set_xlabel("Disability level")
+        ax.legend([b1["boxes"][0], b2["boxes"][0]], ["true λ*", "learned λ"], frameon=False, fontsize=8.5, loc="upper left")
+    fig.suptitle("Learned demand sensitivities (v2) vs simulator ground truth", x=0.01, ha="left", fontsize=12)
+    fig.text(0.01, -0.03, "Note: only λ·φ(d) enters the utility, so the absolute level of λ is not identified (λ and φ can rescale each other); compare rankings (ρ) and the trend across disability levels.",
              fontsize=8.5, color=TEXT2)
     fig.tight_layout(); fig.savefig(os.path.join(out, "fig_lambda.png")); plt.close(fig)
     # WTT
     w = willingness_to_travel(m, g, data)
     res["wtt"] = wtt_table(w)
-    # 样条形状：base vs nonlinear
+    # spline shape: base vs nonlinear
     true_shape = {"base": [lambda d: d, lambda d: d, lambda d: d],
                   "nonlinear": [lambda d: 1.6 * d ** 3 + 0.8 * (d > 0.7), lambda d: 1.0 * (d > 0.5) + 0.2 * d,
                                 lambda d: 0.9 * np.sqrt(d)]}
@@ -171,34 +171,34 @@ def model_artifacts(out):
         phi = phi.detach().numpy()
         for k, ax in enumerate(axes):
             ax.plot(x, phi[:, k] / max(phi[-1, k], 1e-6), color=BLUE if sc == "nonlinear" else GRAY, lw=2, ls=ls,
-                    label=f"学到的 φ（{'非线性场景' if sc == 'nonlinear' else '基础场景'}）")
+                    label=f"learned φ ({'nonlinear scenario' if sc == 'nonlinear' else 'base scenario'})")
             if sc == "nonlinear":
                 t = true_shape[sc][k](dd)
-                ax.plot(dd, t / t[-1], color=ORANGE, lw=1.5, ls="--", label="非线性场景真值")
+                ax.plot(dd, t / t[-1], color=ORANGE, lw=1.5, ls="--", label="true shape (nonlinear scenario)")
     for k, ax in enumerate(axes):
-        ax.set_title(["距离 d_geo", "方言 d_dialect", "技能 d_service"][k], loc="left")
-        ax.set_xlabel("失配度 d")
-    axes[0].set_ylabel("扣分（归一化到 d=1 处为 1）"); axes[0].legend(frameon=False, fontsize=8)
-    fig.suptitle("单调样条学到的扣分形状", x=0.01, ha="left", fontsize=12)
+        ax.set_title(["distance d_geo", "dialect d_dialect", "skills d_service"][k], loc="left")
+        ax.set_xlabel("mismatch d")
+    axes[0].set_ylabel("penalty (normalised to 1 at d=1)"); axes[0].legend(frameon=False, fontsize=8)
+    fig.suptitle("Penalty shapes learned by the monotone spline", x=0.01, ha="left", fontsize=12)
     fig.tight_layout(); fig.savefig(os.path.join(out, "fig_penalty_shape.png")); plt.close(fig)
     return res
 
 
 def fig_training(rows, out):
-    r = next((x for x in rows if x["name"] == "ElastiMatch v2 (完整版)" and x["seed"] == 0), None)
+    r = next((x for x in rows if x["name"] == "ElastiMatch v2 (full)" and x["seed"] == 0), None)
     if r is None:
         return
     h = pd.DataFrame(r["history"])
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.5))
-    for col, c, lab in (("main", BLUE, "选择集似然"), ("anchor", ORANGE, "种子锚点"), ("cl", AQUA, "对比正则")):
+    for col, c, lab in (("main", BLUE, "choice-set likelihood"), ("anchor", ORANGE, "seed anchors"), ("cl", AQUA, "contrastive reg.")):
         if col in h:
             axes[0].plot(h.epoch, h[col], color=c, lw=2, label=lab)
-    axes[0].set_title("训练损失", loc="left"); axes[0].legend(frameon=False); axes[0].set_xlabel("Epoch")
+    axes[0].set_title("Training losses", loc="left"); axes[0].legend(frameon=False); axes[0].set_xlabel("Epoch")
     v = h.dropna(subset=["val_recall"])
     axes[1].plot(v.epoch, v.val_recall, color=BLUE, lw=2, marker="o", ms=4, label="Recall@10")
     axes[1].plot(v.epoch, v.val_ndcg, color=AQUA, lw=2, marker="o", ms=4, label="NDCG@10")
-    axes[1].set_title("验证集", loc="left"); axes[1].legend(frameon=False); axes[1].set_xlabel("Epoch")
-    fig.suptitle("ElastiMatch v2 训练过程（种子 0）", x=0.01, ha="left", fontsize=12)
+    axes[1].set_title("Validation", loc="left"); axes[1].legend(frameon=False); axes[1].set_xlabel("Epoch")
+    fig.suptitle("ElastiMatch v2 training (seed 0)", x=0.01, ha="left", fontsize=12)
     fig.tight_layout(); fig.savefig(os.path.join(out, "fig_training.png")); plt.close(fig)
 
 
@@ -210,16 +210,16 @@ def dispatch_report(out):
     m = d.groupby(level=0).mean().drop(columns="round")
     acc = json.load(open(os.path.join(out, "dispatch", "acceptance_metrics.json")))
     order = ["nearest", "greedy", "hungarian", "gale_shapley", "recip_hungarian", "recip_fair", "oracle"]
-    lab = {"nearest": "最近距离先到先得", "greedy": "ElastiMatch Top-1 先到先得", "hungarian": "ElastiMatch + 匈牙利（单边）",
-           "gale_shapley": "ElastiMatch + Gale–Shapley", "recip_hungarian": "ElastiMatch + 双边匈牙利",
-           "recip_fair": "ElastiMatch + 双边匈牙利 + 公平", "oracle": "上界：真值双边匈牙利"}
+    lab = {"nearest": "Nearest, first come first served", "greedy": "ElastiMatch Top-1, first come first served", "hungarian": "ElastiMatch + Hungarian (one-sided)",
+           "gale_shapley": "ElastiMatch + Gale–Shapley", "recip_hungarian": "ElastiMatch + two-sided Hungarian",
+           "recip_fair": "ElastiMatch + two-sided Hungarian + fairness", "oracle": "Upper bound: two-sided Hungarian on ground truth"}
     m = m.reindex([o for o in order if o in m.index])
     fig, axes = plt.subplots(1, 3, figsize=(14, 3.8), sharey=True)
     y = np.arange(len(m))[::-1]
     cols = [GRAY, LBLUE, LBLUE, AQUA, BLUE, BLUE, "#555555"][:len(m)]
-    for ax, (col, title, f) in zip(axes, [("expected_match_rate", "期望成交率", "{:.1%}"),
-                                         ("elder_true_utility", "成交老人的平均真实效用", "{:.2f}"),
-                                         ("workload_gini", "护工工作量基尼系数（越低越均衡）", "{:.3f}")]):
+    for ax, (col, title, f) in zip(axes, [("expected_match_rate", "Expected match rate", "{:.1%}"),
+                                         ("elder_true_utility", "Mean true utility of matched elders", "{:.2f}"),
+                                         ("workload_gini", "Caregiver workload Gini (lower = more even)", "{:.3f}")]):
         ax.barh(y, m[col], color=cols, height=0.6, edgecolor="white", linewidth=2)
         for yi, v in zip(y, m[col]):
             ax.text(v, yi, (" " + f.format(v)) if v >= 0 else (f.format(v) + " "), va="center", ha="left" if v >= 0 else "right", fontsize=8)
@@ -227,7 +227,7 @@ def dispatch_report(out):
             ax.set_xlim(m[col].min() * 1.3, 0)
         ax.set_title(title, loc="left", fontsize=10.5)
     axes[0].set_yticks(y); axes[0].set_yticklabels([lab[i] for i in m.index])
-    fig.suptitle("双边派单（60% 老人同时下单、护工容量 1–2、护工可拒单；5 轮均值）", x=0.01, ha="left", fontsize=12)
+    fig.suptitle("Two-sided dispatch (60% of elders request at once, caregiver capacity 1–2, caregivers may decline; mean of 5 rounds)", x=0.01, ha="left", fontsize=12)
     fig.tight_layout(); fig.savefig(os.path.join(out, "fig_dispatch.png")); plt.close(fig)
     m.index = [lab[i] for i in m.index]
     return m, acc
@@ -237,36 +237,36 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default="outputs"); a = ap.parse_args()
     out = a.out
     from elastimatch.experiments import BENCH
-    rep = ["# ElastiMatch 实验报告\n"]
+    rep = ["# ElastiMatch experiment report\n"]
     br = load(os.path.join(out, "bench.jsonl"))
     if br:
         db = flat(br)
         db.to_csv(os.path.join(out, "bench_all_runs.csv"), index=False)
-        rep += ["## 1. 主对比与消融（基础场景，测试集）\n", bench_table(db, BENCH), "\n![](fig_bench.png)\n"]
+        rep += ["## 1. Main comparison and ablations (base scenario, test set)\n", bench_table(db, BENCH), "\n![](fig_bench.png)\n"]
         fig_bench(db, BENCH, out); fig_training(br, out)
         cs = db[db.cold_seed.notna()].groupby("name")[["cold", "cold_seed", "cold_blend"]].mean().round(4)
-        cs.columns = ["归纳式(新)", "种子 IDW", "融合"]
-        rep += ["## 2. 冷启动策略（Recall@10）\n", cs.to_markdown(), ""]
+        cs.columns = ["inductive", "seed IDW", "blend"]
+        rep += ["## 2. Cold-start strategies (Recall@10)\n", cs.to_markdown(), ""]
     sr = load(os.path.join(out, "stress.jsonl"))
     if br and sr:
         gap, raw = stress_tables(db, flat(sr), out)
-        rep += ["## 3. 压力测试（模型设定错误）\n", "填补\"最近距离 → 真实效用上界\"差距的比例：\n", gap.apply(lambda col: col.map(lambda v: f"{v:.0%}")).to_markdown(),
-                "\nRecall@10 原值：\n", raw.round(4).to_markdown(), "\n![](fig_stress.png)\n"]
+        rep += ["## 3. Stress tests (model misspecification)\n", "Share of the nearest → oracle gap closed:\n", gap.apply(lambda col: col.map(lambda v: f"{v:.0%}")).to_markdown(),
+                "\nRaw Recall@10:\n", raw.round(4).to_markdown(), "\n![](fig_stress.png)\n"]
     try:
         art = model_artifacts(out)
         if "wtt" in art:
-            rep += ["## 4. 经济学解释：愿意多走多少公里（中位数，按失能等级）\n", art["wtt"].to_markdown(),
+            rep += ["## 4. Economic interpretation: willingness to travel in km (median by disability level)\n", art["wtt"].to_markdown(),
                     "\n![](fig_lambda.png)\n![](fig_penalty_shape.png)\n"]
     except Exception as ex:
-        print("模型分析跳过：", ex)
+        print("model analysis skipped:", ex)
     m, acc = dispatch_report(out)
     if m is not None:
-        rep += ["## 5. 双边派单\n", "接单模型（测试集报价）：\n", pd.DataFrame(acc).T.round(4).to_markdown(), "\n",
+        rep += ["## 5. Two-sided dispatch\n", "Acceptance model (test offers):\n", pd.DataFrame(acc).T.round(4).to_markdown(), "\n",
                 m.round(4).to_markdown(), "\n![](fig_dispatch.png)\n"]
     yr = load(os.path.join(out, "yelp.jsonl"))
     if yr:
         dy = flat(yr)
-        rep += ["## 6. 真实数据代理验证（Yelp 健康/上门服务）\n", bench_table(dy, [n for n in BENCH if n in set(dy.name)]), ""]
+        rep += ["## 6. Real-data proxy validation (Yelp health / home services)\n", bench_table(dy, [n for n in BENCH if n in set(dy.name)]), ""]
     open(os.path.join(out, "report.md"), "w").write("\n".join(rep))
     print("\n".join(rep))
 

@@ -1,12 +1,12 @@
-"""异构图 + 刚性约束候选集（通用：模拟器和真实数据共用）。
+"""Heterogeneous graph + hard-constraint candidate set (shared by the simulator and real data).
 
-节点：elder（需求方）/ caregiver（供给方）/ category（服务类目）
-关系（双向，反向加 _r）：
+Nodes: elder (demand) / caregiver (supply) / category (service category)
+Relations (bidirectional; reverse relations end with _r):
   needs      elder → category
   has_skill  caregiver → category
-  reachable  caregiver ↔ elder：地理可达（R1）的候选对，带 K 维失配向量 d（如 距离/半径、1-方言互懂度、1-技能覆盖度）
-  served     caregiver ↔ elder：训练集历史雇佣对（训练时做消息/监督不相交切分）
-候选集（刚性约束 R1∧R2）：pairs.feasible 为真的组合，排序、负采样、派单都只在其中进行。
+  reachable  caregiver <-> elder: geographically reachable (R1) pairs with a K-dim mismatch vector d (e.g. distance/radius, 1-dialect intelligibility, 1-skill coverage)
+  served     caregiver <-> elder: historical hires in the training set (split into message / supervision edges during training)
+Candidate set (hard constraints R1 and R2): pairs.feasible == True; ranking, negative sampling and dispatch happen only inside it.
 """
 from dataclasses import dataclass
 import numpy as np
@@ -79,7 +79,7 @@ class MatchGraph:
         self.t_cand_c = torch.as_tensor(self.cand_c)
         self.t_cand_d = torch.as_tensor(self.cand_d)
 
-    # 训练时替换 served 边（消息边/监督边不相交，防泄漏）
+    # swap the served edges during training (disjoint message / supervision edges, prevents leakage)
     def set_served(self, pairs):
         e = torch.as_tensor(pairs[:, 0], dtype=torch.long); c = torch.as_tensor(pairs[:, 1], dtype=torch.long)
         for r in self.relations:
@@ -92,7 +92,7 @@ class MatchGraph:
         return next(r for r in self.relations if r.name == name)
 
     def pair_index(self, e, c):
-        """(老人, 护工) → 候选集下标；不在候选集中返回 -1。"""
+        """(elder, caregiver) -> candidate index; -1 if not a candidate."""
         key = np.asarray(e, np.int64) * self.n["caregiver"] + np.asarray(c, np.int64)
         idx = np.searchsorted(self.cand_key, key)
         idx = np.clip(idx, 0, len(self.cand_key) - 1)

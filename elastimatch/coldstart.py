@@ -1,5 +1,5 @@
-"""冷启动：归纳式（新算法自带） / 种子近邻逆距离加权（seed IDW） / 二者融合。
-种子 IDW：画像先标准化再算距离；只在同组（同城）种子里找近邻。
+"""Cold start: inductive (built into the model) / seed inverse-distance weighting (seed IDW) / blend of the two.
+Seed IDW: profiles are standardised before computing distances; neighbours are searched only among seeds in the same group (city).
 """
 import numpy as np
 import torch
