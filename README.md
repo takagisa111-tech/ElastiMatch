@@ -102,7 +102,7 @@ v2 adds a LightGCN collaborative branch, a mixed-logit individual deviation δ, 
 - **λ is only meaningful inside the utility.** When it modulates attention alone it barely tracks the truth (ρ = 0.39, distance dimension negative); inside the utility function ρ ≈ 0.87.
 - **Robust to misspecification.** ElastiMatch v1 is the best learned model in all six scenarios, including when the true penalty is nonlinear, when preferences interact, and when λ has nothing to do with the observed profile. The pure GNN baselines fall below the Nearest heuristic in every scenario, because they do not use the pairwise mismatch information directly.
 - **Cold start**: new elders with no history reach Recall@10 = 0.525, 24% above the best GNN baseline. The inductive encoder beats seed-based inverse-distance weighting for every heterogeneous model.
-- **Honest negatives.** v2's extra components (CF branch, mixed logit, monotone spline, contrastive regulariser) do not beat the simpler v1, even in the nonlinear and sparse scenarios they were designed for. The personalised caregiver-acceptance model (AUC 0.656) does not beat plain logistic regression (0.658). Wide&Deep, which uses the pairwise mismatch features directly, is the strongest non-graph baseline (3.5% below ElastiMatch).
+- **Honest negatives.** v2's extra components (CF branch, mixed logit, monotone spline, contrastive regulariser) do not beat the simpler v1, even in the nonlinear and sparse scenarios they were designed for. The personalised caregiver-acceptance model (AUC 0.656) does not beat plain logistic regression (0.658). Wide&Deep, which uses the pairwise mismatch features directly, is the strongest non-graph baseline (about 3% below ElastiMatch).
 
 ![](outputs/fig_lambda.png)
 
