@@ -1,0 +1,136 @@
+81 jobs, 54 to run, 2 processes x 1 threads
+[1/54]     75s  base          v2 − contrastive reg.        seed  0  R@10 0.5467  N@10 0.2864  cold 0.5181
+[2/54]    101s  base          v2 − seed anchors            seed  0  R@10 0.5405  N@10 0.2824  cold 0.5149
+[3/54]    153s  base          v2 − elastic attention       seed  0  R@10 0.5362  N@10 0.2804  cold 0.5124
+[4/54]    181s  base          v2 − elastic utility head    seed  0  R@10 0.4585  N@10 0.2311  cold 0.4241
+[5/54]    238s  base          v2 global λ                  seed  0  R@10 0.5110  N@10 0.2662  cold 0.4909
+[6/54]    263s  base          v2 − choice loss (→ BPR)     seed  0  R@10 0.5298  N@10 0.2771  cold 0.5027
+[7/54]    267s  base          MF-BPR                       seed  1  R@10 0.4335  N@10 0.2199  cold 0.4033
+[8/54]    288s  base          Wide&Deep                    seed  1  R@10 0.5281  N@10 0.2792  cold 0.5203
+[9/54]    293s  base          LightGCN                     seed  1  R@10 0.4306  N@10 0.2189  cold 0.3696
+[10/54]    372s  base          NGCF                         seed  1  R@10 0.4547  N@10 0.2279  cold 0.4116
+[11/54]    389s  base          GAT                          seed  1  R@10 0.4557  N@10 0.2327  cold 0.4144
+[12/54]    414s  base          R-GCN                        seed  1  R@10 0.4671  N@10 0.2396  cold 0.4161
+[13/54]    483s  base          HAN-style HGAT               seed  1  R@10 0.4645  N@10 0.2386  cold 0.4128
+[14/54]    521s  base          HGT                          seed  1  R@10 0.4602  N@10 0.2342  cold 0.4048
+[15/54]    589s  base          SimpleHGN                    seed  1  R@10 0.4583  N@10 0.2358  cold 0.4113
+[16/54]    609s  base          Elastic-HGAT (λ in attention only) seed  1  R@10 0.4568  N@10 0.2313  cold 0.4065
+[17/54]    675s  base          ElastiMatch v1 (HGAT)        seed  1  R@10 0.5472  N@10 0.2874  cold 0.5245
+[18/54]    738s  base          ElastiMatch-HGT              seed  1  R@10 0.5415  N@10 0.2850  cold 0.5037
+[19/54]    758s  base          ElastiMatch-LightGCN         seed  1  R@10 0.4959  N@10 0.2582  cold 0.5008
+[20/54]    778s  base          ElastiMatch-SimpleHGN        seed  1  R@10 0.5365  N@10 0.2806  cold 0.5009
+[21/54]    825s  base          ElastiMatch v2 (full)        seed  1  R@10 0.5460  N@10 0.2881  cold 0.5212
+[22/54]    846s  base          v2 − LightGCN CF branch      seed  1  R@10 0.5486  N@10 0.2885  cold 0.5217
+[23/54]    887s  base          v2 − mixed-logit δ           seed  1  R@10 0.5465  N@10 0.2881  cold 0.5212
+[24/54]    911s  base          v2 − spline → linear         seed  1  R@10 0.5460  N@10 0.2881  cold 0.5209
+[25/54]    960s  base          v2 − contrastive reg.        seed  1  R@10 0.5458  N@10 0.2857  cold 0.5224
+[26/54]    983s  base          v2 − seed anchors            seed  1  R@10 0.5443  N@10 0.2859  cold 0.5175
+[27/54]   1028s  base          v2 − elastic attention       seed  1  R@10 0.5441  N@10 0.2873  cold 0.5235
+[28/54]   1097s  base          v2 global λ                  seed  1  R@10 0.5305  N@10 0.2785  cold 0.4929
+[29/54]   1101s  base          v2 − elastic utility head    seed  1  R@10 0.4542  N@10 0.2310  cold 0.4191
+[30/54]   1120s  base          MF-BPR                       seed  2  R@10 0.4249  N@10 0.2142  cold 0.4018
+[31/54]   1137s  base          Wide&Deep                    seed  2  R@10 0.5258  N@10 0.2747  cold 0.4923
+[32/54]   1155s  base          LightGCN                     seed  2  R@10 0.4340  N@10 0.2183  cold 0.3861
+[33/54]   1168s  base          v2 − choice loss (→ BPR)     seed  1  R@10 0.5262  N@10 0.2782  cold 0.5023
+[34/54]   1241s  base          NGCF                         seed  2  R@10 0.4425  N@10 0.2251  cold 0.4168
+[35/54]   1256s  base          GAT                          seed  2  R@10 0.4535  N@10 0.2300  cold 0.4302
+[36/54]   1277s  base          R-GCN                        seed  2  R@10 0.4571  N@10 0.2315  cold 0.4251
+[37/54]   1342s  base          HAN-style HGAT               seed  2  R@10 0.4483  N@10 0.2296  cold 0.4284
+[38/54]   1409s  base          HGT                          seed  2  R@10 0.4478  N@10 0.2279  cold 0.4269
+[39/54]   1435s  base          SimpleHGN                    seed  2  R@10 0.4554  N@10 0.2311  cold 0.4327
+[40/54]   1513s  base          Elastic-HGAT (λ in attention only) seed  2  R@10 0.4530  N@10 0.2267  cold 0.4080
+[41/54]   1520s  base          ElastiMatch v1 (HGAT)        seed  2  R@10 0.5474  N@10 0.2885  cold 0.5301
+[42/54]   1587s  base          ElastiMatch-SimpleHGN        seed  2  R@10 0.5327  N@10 0.2788  cold 0.5063
+[43/54]   1607s  base          ElastiMatch-LightGCN         seed  2  R@10 0.4928  N@10 0.2566  cold 0.4945
+[44/54]   1620s  base          ElastiMatch-HGT              seed  2  R@10 0.5377  N@10 0.2836  cold 0.5193
+[45/54]   1679s  base          ElastiMatch v2 (full)        seed  2  R@10 0.5415  N@10 0.2846  cold 0.5172
+[46/54]   1704s  base          v2 − LightGCN CF branch      seed  2  R@10 0.5384  N@10 0.2808  cold 0.5110
+[47/54]   1750s  base          v2 − mixed-logit δ           seed  2  R@10 0.5424  N@10 0.2851  cold 0.5168
+[48/54]   1782s  base          v2 − spline → linear         seed  2  R@10 0.5412  N@10 0.2845  cold 0.5169
+[49/54]   1843s  base          v2 − contrastive reg.        seed  2  R@10 0.5484  N@10 0.2869  cold 0.5266
+[50/54]   1870s  base          v2 − seed anchors            seed  2  R@10 0.5439  N@10 0.2853  cold 0.5189
+[51/54]   1925s  base          v2 − elastic attention       seed  2  R@10 0.5439  N@10 0.2849  cold 0.5109
+[52/54]   1986s  base          v2 global λ                  seed  2  R@10 0.5172  N@10 0.2690  cold 0.4943
+[53/54]   1986s  base          v2 − elastic utility head    seed  2  R@10 0.4542  N@10 0.2315  cold 0.4189
+[54/54]   2095s  base          v2 − choice loss (→ BPR)     seed  2  R@10 0.5253  N@10 0.2745  cold 0.5020
+80 jobs, 70 to run, 2 processes x 1 threads
+[1/70]      2s  nonlinear     Oracle                       seed -1  R@10 0.6635  N@10 0.3564  cold 0.6339
+[2/70]      2s  nonlinear     Nearest                      seed -1  R@10 0.5601  N@10 0.2841  cold 0.4913
+[3/70]     29s  nonlinear     LightGCN                     seed  0  R@10 0.4146  N@10 0.2050  cold 0.3826
+[4/70]     33s  nonlinear     Wide&Deep                    seed  0  R@10 0.5601  N@10 0.2982  cold 0.5397
+[5/70]    143s  nonlinear     Elastic-HGAT (λ in attention only) seed  0  R@10 0.4556  N@10 0.2284  cold 0.4151
+[6/70]    206s  nonlinear     HGT                          seed  0  R@10 0.4435  N@10 0.2201  cold 0.3849
+[7/70]    244s  nonlinear     ElastiMatch v1 (HGAT)        seed  0  R@10 0.5755  N@10 0.3073  cold 0.5430
+[8/70]    245s  interaction   Nearest                      seed -1  R@10 0.5006  N@10 0.2612  cold 0.4429
+[9/70]    246s  interaction   Oracle                       seed -1  R@10 0.6050  N@10 0.3216  cold 0.5904
+[10/70]    270s  interaction   Wide&Deep                    seed  0  R@10 0.5301  N@10 0.2767  cold 0.4944
+[11/70]    286s  nonlinear     ElastiMatch v2 (full)        seed  0  R@10 0.5594  N@10 0.2945  cold 0.5259
+[12/70]    288s  interaction   LightGCN                     seed  0  R@10 0.4193  N@10 0.2063  cold 0.3796
+[13/70]    404s  interaction   Elastic-HGAT (λ in attention only) seed  0  R@10 0.4372  N@10 0.2178  cold 0.3921
+[14/70]    407s  interaction   HGT                          seed  0  R@10 0.4363  N@10 0.2141  cold 0.3918
+[15/70]    467s  interaction   ElastiMatch v2 (full)        seed  0  R@10 0.5268  N@10 0.2785  cold 0.5272
+[16/70]    468s  hidden_lambda Nearest                      seed -1  R@10 0.5027  N@10 0.2598  cold 0.4512
+[17/70]    468s  hidden_lambda Oracle                       seed -1  R@10 0.6663  N@10 0.3600  cold 0.6155
+[18/70]    474s  interaction   ElastiMatch v1 (HGAT)        seed  0  R@10 0.5387  N@10 0.2848  cold 0.5239
+[19/70]    489s  hidden_lambda Wide&Deep                    seed  0  R@10 0.6010  N@10 0.3219  cold 0.5678
+[20/70]    493s  hidden_lambda LightGCN                     seed  0  R@10 0.4294  N@10 0.2146  cold 0.4114
+[21/70]    585s  hidden_lambda Elastic-HGAT (λ in attention only) seed  0  R@10 0.4805  N@10 0.2438  cold 0.4378
+[22/70]    588s  hidden_lambda HGT                          seed  0  R@10 0.4645  N@10 0.2346  cold 0.4142
+[23/70]    654s  hidden_lambda ElastiMatch v2 (full)        seed  0  R@10 0.5969  N@10 0.3186  cold 0.5508
+[24/70]    656s  noisy         Nearest                      seed -1  R@10 0.4410  N@10 0.2278  cold 0.3939
+[25/70]    656s  noisy         Oracle                       seed -1  R@10 0.4847  N@10 0.2554  cold 0.4342
+[26/70]    661s  hidden_lambda ElastiMatch v1 (HGAT)        seed  0  R@10 0.6134  N@10 0.3303  cold 0.5620
+[27/70]    678s  noisy         Wide&Deep                    seed  0  R@10 0.4560  N@10 0.2386  cold 0.4002
+[28/70]    681s  noisy         LightGCN                     seed  0  R@10 0.3934  N@10 0.1973  cold 0.3256
+[29/70]    766s  noisy         HGT                          seed  0  R@10 0.4195  N@10 0.2149  cold 0.3471
+[30/70]    786s  noisy         Elastic-HGAT (λ in attention only) seed  0  R@10 0.4128  N@10 0.2113  cold 0.3421
+[31/70]    829s  noisy         ElastiMatch v1 (HGAT)        seed  0  R@10 0.4742  N@10 0.2545  cold 0.4045
+[32/70]    831s  sparse        Nearest                      seed -1  R@10 0.4682  N@10 0.2458  cold 0.4609
+[33/70]    831s  sparse        Oracle                       seed -1  R@10 0.6012  N@10 0.3330  cold 0.5772
+[34/70]    845s  noisy         ElastiMatch v2 (full)        seed  0  R@10 0.4577  N@10 0.2461  cold 0.4034
+[35/70]    851s  sparse        Wide&Deep                    seed  0  R@10 0.5065  N@10 0.2748  cold 0.4743
+[36/70]    864s  sparse        LightGCN                     seed  0  R@10 0.4083  N@10 0.2040  cold 0.3729
+[37/70]    940s  sparse        Elastic-HGAT (λ in attention only) seed  0  R@10 0.4360  N@10 0.2203  cold 0.4036
+[38/70]    942s  sparse        HGT                          seed  0  R@10 0.4437  N@10 0.2234  cold 0.4070
+[39/70]   1011s  sparse        ElastiMatch v2 (full)        seed  0  R@10 0.5214  N@10 0.2825  cold 0.4987
+[40/70]   1012s  sparse        ElastiMatch v1 (HGAT)        seed  0  R@10 0.5437  N@10 0.2976  cold 0.5166
+[41/70]   1032s  nonlinear     Wide&Deep                    seed  1  R@10 0.5623  N@10 0.2969  cold 0.5416
+[42/70]   1038s  nonlinear     LightGCN                     seed  1  R@10 0.4119  N@10 0.2064  cold 0.3942
+[43/70]   1128s  nonlinear     Elastic-HGAT (λ in attention only) seed  1  R@10 0.4519  N@10 0.2258  cold 0.4059
+[44/70]   1172s  nonlinear     HGT                          seed  1  R@10 0.4413  N@10 0.2205  cold 0.3996
+[45/70]   1204s  nonlinear     ElastiMatch v1 (HGAT)        seed  1  R@10 0.5762  N@10 0.3055  cold 0.5536
+[46/70]   1225s  interaction   Wide&Deep                    seed  1  R@10 0.5180  N@10 0.2693  cold 0.5069
+[47/70]   1228s  nonlinear     ElastiMatch v2 (full)        seed  1  R@10 0.5664  N@10 0.2990  cold 0.5571
+[48/70]   1242s  interaction   LightGCN                     seed  1  R@10 0.4122  N@10 0.2059  cold 0.3610
+[49/70]   1336s  interaction   HGT                          seed  1  R@10 0.4425  N@10 0.2221  cold 0.3962
+[50/70]   1347s  interaction   Elastic-HGAT (λ in attention only) seed  1  R@10 0.4315  N@10 0.2158  cold 0.3894
+[51/70]   1403s  interaction   ElastiMatch v1 (HGAT)        seed  1  R@10 0.5506  N@10 0.2884  cold 0.5273
+[52/70]   1418s  interaction   ElastiMatch v2 (full)        seed  1  R@10 0.5320  N@10 0.2764  cold 0.5058
+[53/70]   1423s  hidden_lambda Wide&Deep                    seed  1  R@10 0.6067  N@10 0.3263  cold 0.5686
+[54/70]   1435s  hidden_lambda LightGCN                     seed  1  R@10 0.4389  N@10 0.2215  cold 0.4029
+[55/70]   1528s  hidden_lambda Elastic-HGAT (λ in attention only) seed  1  R@10 0.4643  N@10 0.2348  cold 0.4203
+[56/70]   1551s  hidden_lambda HGT                          seed  1  R@10 0.4619  N@10 0.2310  cold 0.4088
+[57/70]   1595s  hidden_lambda ElastiMatch v1 (HGAT)        seed  1  R@10 0.6113  N@10 0.3277  cold 0.5653
+[58/70]   1619s  noisy         Wide&Deep                    seed  1  R@10 0.4608  N@10 0.2415  cold 0.3972
+[59/70]   1620s  hidden_lambda ElastiMatch v2 (full)        seed  1  R@10 0.6084  N@10 0.3247  cold 0.5594
+[60/70]   1637s  noisy         LightGCN                     seed  1  R@10 0.3960  N@10 0.1964  cold 0.3242
+[61/70]   1691s  noisy         Elastic-HGAT (λ in attention only) seed  1  R@10 0.4077  N@10 0.2068  cold 0.3577
+[62/70]   1744s  noisy         HGT                          seed  1  R@10 0.4137  N@10 0.2099  cold 0.3401
+[63/70]   1767s  noisy         ElastiMatch v1 (HGAT)        seed  1  R@10 0.4771  N@10 0.2529  cold 0.4038
+[64/70]   1789s  sparse        Wide&Deep                    seed  1  R@10 0.5003  N@10 0.2707  cold 0.4759
+[65/70]   1807s  noisy         ElastiMatch v2 (full)        seed  1  R@10 0.4706  N@10 0.2514  cold 0.3977
+[66/70]   1808s  sparse        LightGCN                     seed  1  R@10 0.4101  N@10 0.2062  cold 0.3697
+[67/70]   1902s  sparse        Elastic-HGAT (λ in attention only) seed  1  R@10 0.4384  N@10 0.2219  cold 0.4105
+[68/70]   1922s  sparse        HGT                          seed  1  R@10 0.4342  N@10 0.2227  cold 0.4203
+[69/70]   1983s  sparse        ElastiMatch v1 (HGAT)        seed  1  R@10 0.5479  N@10 0.3013  cold 0.5203
+[70/70]   2006s  sparse        ElastiMatch v2 (full)        seed  1  R@10 0.5247  N@10 0.2817  cold 0.4928
+Acceptance model (test offers): {'constant': {'auc': 0.5, 'logloss': 0.6337953805923462, 'n_test_offers': 9281}, 'logreg': {'auc': 0.6576953847337603, 'logloss': 0.6004359126091003, 'n_test_offers': 9281}, 'elastic': {'auc': 0.6557294439076569, 'logloss': 0.60235995054245, 'n_test_offers': 9281}}
+                 expected_match_rate  elder_true_utility  carer_accept_logit  workload_gini  carers_used  blocking_pair_rate
+gale_shapley                  0.5699             -1.2415              1.5957         0.3660       0.8013              0.6212
+greedy                        0.6094             -1.5703              1.3947         0.3018       0.9019              0.8225
+hungarian                     0.6781             -1.4430              1.4264         0.2422       0.9765              0.7524
+nearest                       0.6211             -1.8330              1.4607         0.2940       0.9029              0.8502
+oracle                        0.7456             -1.9872              1.7477         0.2203       0.9766              0.6718
+recip_fair                    0.6904             -1.8590              1.4413         0.2276       0.9874              0.7726
+recip_hungarian               0.6910             -1.8565              1.4428         0.2360       0.9769              0.7728
+ALLDONE

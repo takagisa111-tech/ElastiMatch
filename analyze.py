@@ -105,7 +105,7 @@ def stress_tables(df_bench, df_stress, out):
         for j in range(len(cols)):
             v = gap.values[i, j]
             ax.text(j, i, f"{v:.0%}", ha="center", va="center", fontsize=9, color="white" if v > 0.55 else "#191919")
-    lab = {"base": "base (linear)", "nonlinear": "nonlinear", "interaction": "interaction", "hidden_lambda": "λ ⟂ profile",
+    lab = {"base": "base (linear)", "nonlinear": "nonlinear", "interaction": "interaction", "hidden_lambda": "λ indep. of profile",
            "noisy": "noisy", "sparse": "sparse"}
     ax.set_xticks(range(len(cols))); ax.set_xticklabels([lab[c] for c in cols])
     ax.set_yticks(range(len(models))); ax.set_yticklabels(models); ax.grid(False)
